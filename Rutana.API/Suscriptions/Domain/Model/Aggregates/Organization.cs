@@ -41,10 +41,14 @@ public partial class Organization
         return new Organization(command);
     }
 
+    public static Organization Create(OrganizationName name, Ruc ruc)
+    {
+        return new Organization(name, ruc);
+    }
+
     public void Rename(OrganizationName newName)
     {
         Name = newName;
     }
 }
-
 

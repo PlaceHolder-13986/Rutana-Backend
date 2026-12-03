@@ -13,7 +13,7 @@ public class RouteTeamMember
     /// </summary>
     public RouteTeamMember()
     {
-        Id = new RouteTeamMemberId();
+        Id = 0;
         UserId = new UserId(0);
     }
 
@@ -23,14 +23,14 @@ public class RouteTeamMember
     /// <param name="userId">The user identifier.</param>
     public RouteTeamMember(UserId userId)
     {
-        Id = new RouteTeamMemberId();
+        Id = 0;
         UserId = userId;
     }
 
     /// <summary>
     /// Gets the unique identifier of the route team member.
     /// </summary>
-    public RouteTeamMemberId Id { get; private set; }
+    public int Id { get; private set; }
 
     /// <summary>
     /// Gets the user identifier of the team member.

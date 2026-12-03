@@ -6,4 +6,5 @@ public record ProvisionAdministratorResource(
     string Phone,
     string Email,
     string Password,
-    int OrganizationId);
+    string OrganizationName,
+    string Ruc);

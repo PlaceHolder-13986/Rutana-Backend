@@ -31,11 +31,7 @@ public class SmtpEmailSender(IConfiguration configuration) : IEmailSender
 
         var username = configuration["Email:Smtp:Username"];
         var password = configuration["Email:Smtp:Password"];
-        using var message = new MailMessage(
-            new MailAddress(FromAddress!),
-            new MailAddress(recipient),
-            subject,
-            body);
+        using var message = new MailMessage(FromAddress!, recipient, subject, body);
         using var client = new SmtpClient(Host!, port)
         {
             EnableSsl = enableSsl,

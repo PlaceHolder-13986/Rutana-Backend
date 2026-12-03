@@ -83,7 +83,7 @@ vehicle.HasOne<Organization>()
         var helpers = team.Property(item => item.HelperUserIds)
             .HasConversion(
                 ids => JsonSerializer.Serialize(ids, (JsonSerializerOptions?)null),
-                json => JsonSerializer.Deserialize<List<int>>(json, (JsonSerializerOptions?)null) ?? []);
+                json => JsonSerializer.Deserialize<List<int>>(json, (JsonSerializerOptions?)null) ?? new List<int>());
         helpers.Metadata.SetValueComparer(new ValueComparer<List<int>>(
             (left, right) => left!.SequenceEqual(right!),
             value => value.Aggregate(0, (hash, id) => HashCode.Combine(hash, id)),

@@ -8,6 +8,10 @@ using Rutana.API.Shared.Domain.Repositories;
 using Rutana.API.Shared.Domain.Model.ValueObjects;
 using Rutana.API.Suscriptions.Domain.Repositories;
 using Rutana.API.Suscriptions.Domain.Model.ValueObjects;
+using Rutana.API.Suscriptions.Domain.Model.Aggregates;
+using Rutana.API.Suscriptions.Domain.Model.ValueObjects;
+using System.ComponentModel.DataAnnotations;
+using System.Data;
 
 namespace Rutana.API.IAM.Application.Internal.CommandServices;
 
@@ -99,7 +103,7 @@ public class UserCommandService(
             hashedPassword,
             role,
             organizationId); 
-        if (!string.IsNullOrWhiteSpace(command.Ruc))
+        if (command.RequireEmailVerification && !string.IsNullOrWhiteSpace(command.Ruc))
             user.RequireEmailVerification();
 
         await unitOfWork.ExecuteInTransactionAsync(async () =>
@@ -116,6 +120,66 @@ public class UserCommandService(
             }
         });
         return user;
+    }
+
+    public async Task<(User administrator, Organization organization)> Handle(
+        ProvisionAdministratorCommand command)
+    {
+        var name = command.Name?.Trim() ?? string.Empty;
+        var surname = command.Surname?.Trim() ?? string.Empty;
+        var phone = command.Phone?.Trim() ?? string.Empty;
+        var email = command.Email?.Trim().ToLowerInvariant() ?? string.Empty;
+        var organizationName = command.OrganizationName?.Trim() ?? string.Empty;
+        var rucValue = command.Ruc?.Trim() ?? string.Empty;
+        var password = command.Password;
+
+        if (string.IsNullOrWhiteSpace(name) ||
+            string.IsNullOrWhiteSpace(surname) ||
+            string.IsNullOrWhiteSpace(phone) ||
+            string.IsNullOrWhiteSpace(organizationName) ||
+            !new EmailAddressAttribute().IsValid(email) ||
+            string.IsNullOrWhiteSpace(password) ||
+            password.Length < 6 ||
+            !System.Text.RegularExpressions.Regex.IsMatch(rucValue, @"^\d{11}$"))
+            throw new ArgumentException(
+                "Provide valid administrator details, a password of at least 6 characters, and an 11-digit RUC.");
+
+        var ruc = Ruc.From(rucValue);
+        if (await userRepository.ExistsByUsername(email))
+            throw new InvalidOperationException($"Email {email} is already taken.");
+        if (await organizationRepository.ExistsByRucAsync(ruc))
+            throw new InvalidOperationException("An organization with this RUC already exists.");
+
+        User? administrator = null;
+        Organization? organization = null;
+        var passwordHash = hashingService.HashPassword(password);
+
+        await unitOfWork.ExecuteInTransactionAsync(async () =>
+        {
+            organization = Organization.Create(
+                OrganizationName.From(organizationName),
+                ruc);
+            await organizationRepository.AddAsync(organization);
+            await unitOfWork.CompleteAsync();
+
+            organization = await organizationRepository.FindByRucAsync(ruc);
+            if (organization is null || organization.Id.Value <= 0)
+                throw new DataException(
+                    "The saved organization did not return a valid database identifier.");
+
+            administrator = new User(
+                name,
+                surname,
+                phone,
+                email,
+                passwordHash,
+                UserRole.Administrator,
+                new OrganizationId(organization.Id.Value));
+            await userRepository.AddAsync(administrator);
+            await unitOfWork.CompleteAsync();
+        });
+
+        return (administrator!, organization!);
     }
 
     // --- ACTUALIZAR ORGANIZACIÓN Y ROLE DEL USUARIO ---
@@ -243,6 +307,26 @@ public class UserCommandService(
                 "Administrator access can only be managed through backend provisioning.");
 
         user.UpdateAccess(command.IsActive);
+        userRepository.Update(user);
+        await unitOfWork.CompleteAsync();
+        return user;
+    }
+
+    public async Task<User> Handle(UpdateUserProfileCommand command)
+    {
+        var name = command.Name.Trim();
+        var surname = command.Surname.Trim();
+        var phone = command.Phone.Trim();
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(surname))
+            throw new ArgumentException("Name and surname are required.");
+        if (phone.Length > 20)
+            throw new ArgumentException("Phone number is too long.");
+
+        var user = await userRepository.FindByIdAsync(command.UserId);
+        if (user is null)
+            throw new InvalidOperationException($"User with id {command.UserId} not found.");
+
+        user.UpdateProfile(name, surname, phone);
         userRepository.Update(user);
         await unitOfWork.CompleteAsync();
         return user;

@@ -9,6 +9,7 @@ using Rutana.API.IAM.Domain.Services;
 using Rutana.API.IAM.Infrastructure.Pipeline.Middleware.Attributes;
 using Rutana.API.IAM.Interfaces.REST.Resources;
 using Rutana.API.IAM.Interfaces.REST.Transform;
+using Rutana.API.Suscriptions.Interfaces.REST.Transform;
 using Swashbuckle.AspNetCore.Annotations;
 
 namespace Rutana.API.IAM.Interfaces.REST;
@@ -23,15 +24,18 @@ public class UsersController: ControllerBase
     private readonly IUserQueryService userQueryService;
     private readonly IUserCommandService userCommandService;
     private readonly IConfiguration configuration;
+    private readonly IHostEnvironment environment;
     
     public UsersController(
         IUserQueryService userQueryService,
         IUserCommandService userCommandService,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        IHostEnvironment environment)
     {
         this.userQueryService = userQueryService;
         this.userCommandService = userCommandService;
         this.configuration = configuration;
+        this.environment = environment;
     }
 
     private User? GetAuthenticatedUser()
@@ -60,6 +64,37 @@ public class UsersController: ControllerBase
         return Ok(userResource);
     }
 
+    [HttpPut("me/profile")]
+    [SwaggerOperation(
+        Summary = "Update the authenticated user's profile",
+        Description = "Updates only the authenticated user's name, surname, and phone number.")]
+    [SwaggerResponse(StatusCodes.Status200OK, "The profile was updated", typeof(UserResource))]
+    [SwaggerResponse(StatusCodes.Status400BadRequest, "Invalid profile data")]
+    public async Task<IActionResult> UpdateMyProfile(
+        [FromBody] UpdateUserProfileResource resource)
+    {
+        var requester = GetAuthenticatedUser();
+        if (requester is null) return Unauthorized();
+        try
+        {
+            var updated = await userCommandService.Handle(
+                new Domain.Model.Commands.UpdateUserProfileCommand(
+                    requester.Id,
+                    resource.Name,
+                    resource.Surname,
+                    resource.Phone));
+            return Ok(UserResourceFromEntityAssembler.ToResourceFromEntity(updated));
+        }
+        catch (ArgumentException error)
+        {
+            return BadRequest(new { message = error.Message });
+        }
+        catch (InvalidOperationException)
+        {
+            return NotFound();
+        }
+    }
+
     [HttpGet]
     [SwaggerOperation(Summary = "Get all users", Description = "Get all users", OperationId = "GetAllUsers")]
     [SwaggerResponse(StatusCodes.Status200OK, "The users were found", typeof(IEnumerable<UserResource>))]
@@ -79,39 +114,50 @@ public class UsersController: ControllerBase
     [AllowAnonymous]
     [HttpPost("provision-administrator")]
     [SwaggerOperation(
-        Summary = "Provision an organization administrator",
-        Description = "Backend-only provisioning endpoint; requires the configured backend key.")]
-    [SwaggerResponse(StatusCodes.Status201Created, "The administrator was provisioned", typeof(UserResource))]
+        Summary = "Create an organization and its administrator",
+        Description = "Creates a new organization and an Administrator account linked to it. In Development, no key is needed. In other environments, configure BackendProvisioning:Key and send it in the X-Backend-Provisioning-Key header.")]
+    [SwaggerResponse(StatusCodes.Status201Created, "The organization and administrator were created")]
+    [SwaggerResponse(StatusCodes.Status409Conflict, "The email or RUC is already registered")]
     public async Task<IActionResult> ProvisionAdministrator(
         [FromBody] ProvisionAdministratorResource resource)
     {
         var configuredKey = configuration["BackendProvisioning:Key"];
+        var developmentProvisioning = environment.IsDevelopment();
         var suppliedKey = Request.Headers["X-Backend-Provisioning-Key"].FirstOrDefault();
-        if (string.IsNullOrWhiteSpace(configuredKey))
+        if (!developmentProvisioning && string.IsNullOrWhiteSpace(configuredKey))
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
                 new { message = "Backend administrator provisioning is not configured." });
-        if (string.IsNullOrEmpty(suppliedKey) ||
+        if (!developmentProvisioning &&
+            (string.IsNullOrEmpty(suppliedKey) ||
             !CryptographicOperations.FixedTimeEquals(
                 Encoding.UTF8.GetBytes(configuredKey),
-                Encoding.UTF8.GetBytes(suppliedKey)))
+                Encoding.UTF8.GetBytes(suppliedKey))))
             return Unauthorized();
 
         try
         {
-            var user = await userCommandService.Handle(new Domain.Model.Commands.SignUpCommand(
-                resource.Name.Trim(),
-                resource.Surname.Trim(),
-                resource.Phone.Trim(),
-                resource.Email.Trim().ToLowerInvariant(),
-                resource.Password,
-                UserRole.Administrator,
-                resource.OrganizationId));
-            var userResource = UserResourceFromEntityAssembler.ToResourceFromEntity(user);
-            return StatusCode(StatusCodes.Status201Created, userResource);
+            var result = await userCommandService.Handle(
+                new Domain.Model.Commands.ProvisionAdministratorCommand(
+                    resource.Name,
+                    resource.Surname,
+                    resource.Phone,
+                    resource.Email,
+                    resource.Password,
+                    resource.OrganizationName,
+                    resource.Ruc));
+            var administrator = UserResourceFromEntityAssembler
+                .ToResourceFromEntity(result.administrator);
+            var organization = OrganizationResourceFromEntityAssembler
+                .ToResourceFromEntity(result.organization);
+            return StatusCode(StatusCodes.Status201Created, new { administrator, organization });
         }
-        catch (Exception error)
+        catch (ArgumentException error)
         {
             return BadRequest(new { message = error.Message });
+        }
+        catch (InvalidOperationException error)
+        {
+            return Conflict(new { message = error.Message });
         }
     }
 
