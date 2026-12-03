@@ -311,4 +311,24 @@ public class UserCommandService(
         await unitOfWork.CompleteAsync();
         return user;
     }
+
+    public async Task<User> Handle(UpdateUserProfileCommand command)
+    {
+        var name = command.Name.Trim();
+        var surname = command.Surname.Trim();
+        var phone = command.Phone.Trim();
+        if (string.IsNullOrWhiteSpace(name) || string.IsNullOrWhiteSpace(surname))
+            throw new ArgumentException("Name and surname are required.");
+        if (phone.Length > 20)
+            throw new ArgumentException("Phone number is too long.");
+
+        var user = await userRepository.FindByIdAsync(command.UserId);
+        if (user is null)
+            throw new InvalidOperationException($"User with id {command.UserId} not found.");
+
+        user.UpdateProfile(name, surname, phone);
+        userRepository.Update(user);
+        await unitOfWork.CompleteAsync();
+        return user;
+    }
 }

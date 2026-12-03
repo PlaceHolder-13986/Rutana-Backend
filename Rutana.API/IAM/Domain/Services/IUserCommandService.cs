@@ -52,4 +52,6 @@ public interface IUserCommandService
     Task<User> Handle(RemoveUserFromOrganizationCommand command);
 
     Task<User> Handle(UpdateUserAccessCommand command);
+
+    Task<User> Handle(UpdateUserProfileCommand command);
 }

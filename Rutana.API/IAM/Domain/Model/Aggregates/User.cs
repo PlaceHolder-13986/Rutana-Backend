@@ -101,6 +101,14 @@ public class User(
         return this;
     }
 
+    public User UpdateProfile(string name, string surname, string phone)
+    {
+        Name = name;
+        Surname = surname;
+        Phone = phone;
+        return this;
+    }
+
     /// <summary>
     ///     Updates the user's password hash.
     /// </summary>
