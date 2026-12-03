@@ -21,7 +21,8 @@ namespace Rutana.API.IAM.Interfaces.REST;
 public class AuthenticationController(
     IUserCommandService userCommandService,
     IEmailVerificationService emailVerificationService,
-    IOrganizationQueryService organizationQueryService) : ControllerBase
+    IOrganizationQueryService organizationQueryService,
+    IHostEnvironment environment) : ControllerBase
 {
     [HttpPost("sign-in")]
     [AllowAnonymous]
@@ -61,12 +62,16 @@ public class AuthenticationController(
 
     [HttpPost("sign-up")]
     [AllowAnonymous]
-    [SwaggerOperation(Summary = "Sign up", Description = "Sign up a new user", OperationId = "SignUp")]
+    [SwaggerOperation(
+        Summary = "Sign up",
+        Description = "Creates a Driver account. In Development, email verification is skipped when email delivery is not configured.")]
     [SwaggerResponse(StatusCodes.Status202Accepted, "The user was created and must verify their email")]
+    [SwaggerResponse(StatusCodes.Status201Created, "The user was created without email verification in Development")]
     [SwaggerResponse(StatusCodes.Status503ServiceUnavailable, "Email delivery is not configured")]
     public async Task<IActionResult> SignUp([FromBody] SignUpResource resource)
     {
-        if (!emailVerificationService.IsConfigured)
+        var verificationConfigured = emailVerificationService.IsConfigured;
+        if (!verificationConfigured && !environment.IsDevelopment())
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new
             {
                 message = "Email verification is not configured."
@@ -75,7 +80,11 @@ public class AuthenticationController(
         Rutana.API.IAM.Domain.Model.Aggregates.User user;
         try
         {
-            var command = SignUpCommandFromResourceAssembler.ToCommandFromResource(resource);
+            var command = SignUpCommandFromResourceAssembler
+                .ToCommandFromResource(resource) with
+                {
+                    RequireEmailVerification = verificationConfigured
+                };
             user = await userCommandService.Handle(command);
         }
         catch (ArgumentException exception)
@@ -85,6 +94,15 @@ public class AuthenticationController(
         catch (InvalidOperationException exception)
         {
             return BadRequest(new { message = exception.Message });
+        }
+
+        if (!verificationConfigured)
+        {
+            return StatusCode(StatusCodes.Status201Created, new
+            {
+                email = user.Email,
+                verificationRequired = false
+            });
         }
 
         try

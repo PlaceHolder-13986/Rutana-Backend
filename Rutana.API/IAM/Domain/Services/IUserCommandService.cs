@@ -27,6 +27,9 @@ public interface IUserCommandService
     /// <returns>A <see cref="Task" /> that completes when the operation finishes.</returns>
     Task <User>Handle(SignUpCommand command);
 
+    Task<(User administrator, Rutana.API.Suscriptions.Domain.Model.Aggregates.Organization organization)>
+        Handle(ProvisionAdministratorCommand command);
+
     /// <summary>
     ///     Handle an update user organization and role operation.
     /// </summary>
