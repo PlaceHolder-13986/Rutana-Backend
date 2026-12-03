@@ -179,7 +179,7 @@ public class Route
         if (Status != RouteStatus.InProgress)
             throw new InvalidOperationException("Delivery results can only be recorded on an active route.");
 
-        var delivery = _deliveries.FirstOrDefault(item => item.Id.Value == deliveryId);
+        var delivery = _deliveries.FirstOrDefault(item => item.Id == deliveryId);
         if (delivery is null)
             throw new InvalidOperationException("The delivery does not belong to this route.");
 

@@ -79,9 +79,6 @@ public class RouteCommandService(
         // Apply changes to the draft
         routeDraft.ApplyChanges(command);
         
-        // Update repository
-        routeDraftRepository.Update(routeDraft);
-        
         // Save changes
         await unitOfWork.CompleteAsync();
 
@@ -123,14 +120,15 @@ public class RouteCommandService(
             // Create route from draft (this validates the draft structure)
             var route = RouteAggregate.FromDraft(routeDraft);
             
-            // Add route to repository
-            await routeRepository.AddAsync(route);
-            
-            // Remove the draft (it's now published)
-            routeDraftRepository.Remove(routeDraft);
-            
-            // Save changes
-            await unitOfWork.CompleteAsync();
+            await unitOfWork.ExecuteInTransactionAsync(async () =>
+            {
+                // Persist the copied route before deleting the draft and its children.
+                await routeRepository.AddAsync(route);
+                await unitOfWork.CompleteAsync();
+
+                routeDraftRepository.Remove(routeDraft);
+                await unitOfWork.CompleteAsync();
+            });
 
             return route;
         }
@@ -177,9 +175,6 @@ public class RouteCommandService(
             var locationId = new LocationId(command.LocationId);
             routeDraft.AddLocation(locationId);
             
-            // Update repository
-            routeDraftRepository.Update(routeDraft);
-            
             // Save changes
             await unitOfWork.CompleteAsync();
 
@@ -210,9 +205,6 @@ public class RouteCommandService(
             var userId = new UserId(command.UserId);
             routeDraft.AssignMember(userId);
             
-            // Update repository
-            routeDraftRepository.Update(routeDraft);
-            
             // Save changes
             await unitOfWork.CompleteAsync();
 
@@ -240,9 +232,6 @@ public class RouteCommandService(
         // Assign vehicle to the draft
         var vehicleId = new VehicleId(command.VehicleId);
         routeDraft.AssignVehicle(vehicleId);
-        
-        // Update repository
-        routeDraftRepository.Update(routeDraft);
         
         // Save changes
         await unitOfWork.CompleteAsync();
@@ -309,7 +298,6 @@ public class RouteCommandService(
         if (route is null) return null;
 
         update(route);
-        routeRepository.Update(route);
         await unitOfWork.CompleteAsync();
         return route;
     }

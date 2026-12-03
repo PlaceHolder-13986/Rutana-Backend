@@ -13,7 +13,7 @@ public class Delivery
     /// </summary>
     public Delivery()
     {
-        Id = new DeliveryId();
+        Id = 0;
         LocationId = new LocationId();
         Status = DeliveryStatus.Pending;
         ExecutionDate = DateTime.UtcNow.Date;
@@ -34,7 +34,7 @@ public class Delivery
     {
         if (string.IsNullOrWhiteSpace(product) || plannedQuantity <= 0)
             throw new ArgumentException("Delivery product and planned quantity are required.");
-        Id = new DeliveryId();
+        Id = 0;
         LocationId = locationId;
         ExecutionDate = executionDate.Date; // Store only the date part
         Status = DeliveryStatus.Pending;
@@ -48,7 +48,7 @@ public class Delivery
     /// <summary>
     /// Gets the unique identifier of the delivery.
     /// </summary>
-    public DeliveryId Id { get; private set; }
+    public int Id { get; private set; }
 
     /// <summary>
     /// Gets the location identifier where the delivery should be made.

@@ -16,7 +16,7 @@ public static class DeliveryResourceFromEntityAssembler
     public static DeliveryResource ToResourceFromEntity(Delivery entity)
     {
         return new DeliveryResource(
-            entity.Id.Value,
+            entity.Id,
             entity.LocationId.Value,
             entity.Status.ToString(),
             entity.RejectReason?.ToString(),

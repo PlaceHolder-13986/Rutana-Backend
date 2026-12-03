@@ -16,7 +16,7 @@ public static class RouteTeamMemberResourceFromEntityAssembler
     public static RouteTeamMemberResource ToResourceFromEntity(RouteTeamMember entity)
     {
         return new RouteTeamMemberResource(
-            entity.Id.Value,
+            entity.Id,
             entity.UserId.Id);
     }
 }

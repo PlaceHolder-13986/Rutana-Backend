@@ -181,11 +181,8 @@ public static class ModelBuilderExtensions
 
         delivery.HasKey(d => d.Id);
 
-        // DeliveryId as property with conversion (NOT OwnsOne)
+        // Integer key keeps EF Core's temporary-key generation reliable for new children.
         delivery.Property(d => d.Id)
-            .HasConversion(
-                id => id.Value,
-                value => new DeliveryId(value))
             .HasColumnName("Id")
             .IsRequired()
             .ValueGeneratedOnAdd();
@@ -239,11 +236,8 @@ public static class ModelBuilderExtensions
 
         teamMember.HasKey(tm => tm.Id);
 
-        // RouteTeamMemberId as property with conversion (NOT OwnsOne)
+        // Integer key keeps EF Core's temporary-key generation reliable for new children.
         teamMember.Property(tm => tm.Id)
-            .HasConversion(
-                id => id.Value,
-                value => new RouteTeamMemberId(value))
             .HasColumnName("Id")
             .IsRequired()
             .ValueGeneratedOnAdd();
