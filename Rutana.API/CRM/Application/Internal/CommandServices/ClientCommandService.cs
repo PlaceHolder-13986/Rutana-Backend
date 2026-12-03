@@ -100,15 +100,15 @@ public class ClientCommandService(
         {
             return null;
         }
+    }
 
-        private static void ValidateMobileProfile(string companyName, string ruc, string email)
-        {
-            if (string.IsNullOrWhiteSpace(companyName) ||
-                !System.Text.RegularExpressions.Regex.IsMatch(ruc.Trim(), @"^\d{11}$") ||
-                (!string.IsNullOrWhiteSpace(email) &&
-                 !System.Text.RegularExpressions.Regex.IsMatch(
-                     email.Trim(), @"^[^\s@]+@[^\s@]+\.[^\s@]+$")))
-                throw new ArgumentException("Revisa el nombre, el formato del RUC y el correo.");
-        }
+    private static void ValidateMobileProfile(string companyName, string ruc, string email)
+    {
+        if (string.IsNullOrWhiteSpace(companyName) ||
+            !System.Text.RegularExpressions.Regex.IsMatch(ruc.Trim(), @"^\d{11}$") ||
+            (!string.IsNullOrWhiteSpace(email) &&
+             !System.Text.RegularExpressions.Regex.IsMatch(
+                 email.Trim(), @"^[^\s@]+@[^\s@]+\.[^\s@]+$")))
+            throw new ArgumentException("Revisa el nombre, el formato del RUC y el correo.");
     }
 }
