@@ -64,6 +64,37 @@ public class UsersController: ControllerBase
         return Ok(userResource);
     }
 
+    [HttpPut("me/profile")]
+    [SwaggerOperation(
+        Summary = "Update the authenticated user's profile",
+        Description = "Updates only the authenticated user's name, surname, and phone number.")]
+    [SwaggerResponse(StatusCodes.Status200OK, "The profile was updated", typeof(UserResource))]
+    [SwaggerResponse(StatusCodes.Status400BadRequest, "Invalid profile data")]
+    public async Task<IActionResult> UpdateMyProfile(
+        [FromBody] UpdateUserProfileResource resource)
+    {
+        var requester = GetAuthenticatedUser();
+        if (requester is null) return Unauthorized();
+        try
+        {
+            var updated = await userCommandService.Handle(
+                new Domain.Model.Commands.UpdateUserProfileCommand(
+                    requester.Id,
+                    resource.Name,
+                    resource.Surname,
+                    resource.Phone));
+            return Ok(UserResourceFromEntityAssembler.ToResourceFromEntity(updated));
+        }
+        catch (ArgumentException error)
+        {
+            return BadRequest(new { message = error.Message });
+        }
+        catch (InvalidOperationException)
+        {
+            return NotFound();
+        }
+    }
+
     [HttpGet]
     [SwaggerOperation(Summary = "Get all users", Description = "Get all users", OperationId = "GetAllUsers")]
     [SwaggerResponse(StatusCodes.Status200OK, "The users were found", typeof(IEnumerable<UserResource>))]
