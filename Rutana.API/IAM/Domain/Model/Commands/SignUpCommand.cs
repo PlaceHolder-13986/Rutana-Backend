@@ -11,5 +11,6 @@ public record SignUpCommand(
     string Password, 
     UserRole Role, 
     int? OrganizationId,
-    string? Ruc = null
+    string? Ruc = null,
+    bool RequireEmailVerification = true
 );
